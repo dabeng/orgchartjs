@@ -52,8 +52,8 @@ for (const locale of locales) {
     }
   }
 
-  for (const image of content.querySelectorAll('img[src="../cover.jpg"]')) {
-    image.setAttribute('src', `${docs}cover.jpg`);
+  for (const image of content.querySelectorAll('img[src="../cover.png"]')) {
+    image.setAttribute('src', `${docs}cover.png`);
     image.classList.add('cover');
   }
   for (const table of content.querySelectorAll('table')) {
@@ -115,4 +115,4 @@ for (const locale of locales) {
   console.log(`Generated demo/docs/${locale.dir}index.html`);
 }
 
-await copyFile(new URL('cover.jpg', root), new URL('demo/docs/cover.jpg', root));
+await copyFile(new URL('cover.png', root), new URL('demo/docs/cover.png', root));

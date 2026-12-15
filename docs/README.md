@@ -1,4 +1,4 @@
-![OrgChart](../cover.jpg)
+![OrgChart](../cover.png)
 
 # orgchartjs [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](../LICENSE) [![npm version](https://img.shields.io/npm/v/@dabeng/orgchartjs)](https://www.npmjs.com/package/@dabeng/orgchartjs)
 

@@ -1,4 +1,4 @@
-![OrgChart](./cover.jpg)
+![OrgChart](./cover.png)
 
 # orgchartjs [![许可证：MIT](https://img.shields.io/badge/license-MIT-blue)](./LICENSE) [![npm 版本](https://img.shields.io/npm/v/@dabeng/orgchartjs)](https://www.npmjs.com/package/@dabeng/orgchartjs)
 
@@ -17,6 +17,6 @@
 - 用 `nodeTemplate` 或 `createNode` 添加照片和徽标。
 - 保存树形数据，或用 `getGraph()` 取得含折叠关系的完整图数据；当前可见的图表可导出为 PNG 或 PDF。
 
-## [完整文档](./docs/README.zh-cn.md) · [在线文档](https://dabeng.github.io/orgchartjs/docs/zh-cn/)
+## [在线文档](https://dabeng.github.io/orgchartjs/docs/zh-cn/)
 
 ## [在线示例](https://dabeng.github.io/orgchartjs/)

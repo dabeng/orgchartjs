@@ -1,4 +1,4 @@
-![OrgChart](../cover.jpg)
+![OrgChart](../cover.png)
 
 # orgchartjs [![许可证：MIT](https://img.shields.io/badge/license-MIT-blue)](../LICENSE) [![npm 版本](https://img.shields.io/npm/v/@dabeng/orgchartjs)](https://www.npmjs.com/package/@dabeng/orgchartjs)
 

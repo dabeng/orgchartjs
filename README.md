@@ -1,4 +1,4 @@
-![OrgChart](./cover.jpg)
+![OrgChart](./cover.png)
 
 # orgchartjs [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](./LICENSE) [![npm version](https://img.shields.io/npm/v/@dabeng/orgchartjs)](https://www.npmjs.com/package/@dabeng/orgchartjs)
 
@@ -17,6 +17,6 @@ OrgChart 9.0.0 for Vanilla JavaScript.
 - Use `nodeTemplate` or `createNode` to add photos and badges.
 - Save tree data or the complete reporting graph with `getGraph()`. Export the visible chart as PNG or PDF.
 
-## [Documentation](./docs/README.md) · [Online documentation](https://dabeng.github.io/orgchartjs/docs/)
+## [Docs](https://dabeng.github.io/orgchartjs/docs/)
 
 ## [Demos](https://dabeng.github.io/orgchartjs/)
