@@ -17,6 +17,12 @@ The configuration matrix is accompanied by actual browser, lifecycle and data-mu
 
 ## Reproduction
 
+When updating test dependencies, check `npm audit --include=dev` after `npm ci`.
+The npm overrides in [package.json](../../package.json) select patched `glob` and
+`minimatch` releases for the Mocha/Jest toolchain and a patched `ws` for BrowserSync's
+Engine.IO client. Remove each override once its parent packages accept a fixed version;
+verify Mocha/Jest file discovery and the BrowserSync live-reload connection after changing these ranges.
+
 Run the full regression suite:
 
 ```sh
@@ -120,4 +126,4 @@ Each matrix case uses a fresh six-node JSON tree and checks merged options, labe
 - Browser tests use 1280px and 390px viewport widths for selected minimap checks. Pinch-state transitions and drag events are programmatic; OS drag feedback and actual download dialogs are not asserted.
 - Structural switch and triple-profile coverage includes JSON, native UL and grouped family sources. Browser workflows additionally include hybrid and compact data; arbitrary AJAX callbacks and external assets are outside the finite configuration matrix.
 - Custom icon checks verify configuration and DOM classes, not external icon-font assets. Complete export checks verify node-color presence rather than screenshot-perfect typography.
-- The existing unit/integration suite remains a separate regression gate. The standard build also runs Cypress demo tests.
+- The existing unit/integration suite remains a separate regression gate. The release workflow also runs Cypress demo tests.

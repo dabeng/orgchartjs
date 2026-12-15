@@ -54,11 +54,7 @@ gulp.task('integration-tests', gulp.series('unit-tests', function () {
   return runMocha(['test/integration/*.js']);
 }));
 
-gulp.task('compatibility-tests', function () {
-  return runMocha(['test/compatibility/*.tests.js']);
-});
-
-gulp.task('addAssets', gulp.series('integration-tests', function () {
+gulp.task('addAssets', function () {
   const jsFiles = gulp.src([
       paths.srcJS,
       'node_modules/html2canvas/dist/html2canvas.min.js',
@@ -70,6 +66,10 @@ gulp.task('addAssets', gulp.series('integration-tests', function () {
     .pipe(gulp.dest(paths.demoCSSFolder));
 
   return merge(jsFiles, cssFiles);
+});
+
+gulp.task('compatibility-tests', gulp.series('addAssets', function () {
+  return runMocha(['test/compatibility/*.tests.js']);
 }));
 
 gulp.task('visual-regression', function () {
@@ -115,7 +115,7 @@ gulp.task('family-tree-e2e-tests', gulp.series('addAssets', function () {
   });
 }));
 
-gulp.task('test', gulp.series('compatibility-tests', 'e2e-tests'));
+gulp.task('test', gulp.series('integration-tests', 'compatibility-tests', 'e2e-tests'));
 
 gulp.task('cleanupJS', function() {
   return deletePaths([paths.distJSFolder + '/**']);
@@ -127,7 +127,7 @@ gulp.task('eslint', function () {
     .pipe(eslint.failOnError());
 });
 
-gulp.task('js', gulp.series('cleanupJS', 'eslint', 'test', function () {
+gulp.task('js', gulp.series('cleanupJS', 'eslint', function () {
   return gulp.src(paths.srcJS)
     .pipe(gulp.dest(paths.distJSFolder))
     .pipe(sourcemaps.init())
@@ -136,6 +136,10 @@ gulp.task('js', gulp.series('cleanupJS', 'eslint', 'test', function () {
     .pipe(sourcemaps.write('./'))
     .pipe(gulp.dest(paths.distJSFolder));
 }));
+
+gulp.task('types', function () {
+  return gulp.src('src/js/orgchart.d.ts').pipe(gulp.dest(paths.distJSFolder));
+});
 
 gulp.task('cleanupCSS', function() {
   return deletePaths([paths.distCSSFolder + '/**']);
@@ -174,19 +178,19 @@ gulp.task('css', gulp.series('cleanupCSS', 'csslint', function () {
     .pipe(gulp.dest(paths.distCSSFolder));
 }));
 
-gulp.task('build', gulp.series('js', 'css'));
+gulp.task('build', gulp.series('js', 'types', 'css'));
 
 gulp.task('reload', function (done) {
   browserSync.reload();
   done();
 });
 
-gulp.task('serve', gulp.series('build', function () {
+gulp.task('serve', gulp.series('addAssets', function () {
   browserSync.init({
     server: {
       baseDir: paths.demo
     }
   });
-  gulp.watch(paths.srcFiles, gulp.series('build'));
+  gulp.watch(paths.srcFiles, gulp.series('addAssets'));
   gulp.watch(paths.demoFiles, gulp.series('reload'));
 }));

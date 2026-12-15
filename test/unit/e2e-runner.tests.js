@@ -12,7 +12,8 @@ describe('E2E build gate', function () {
     };
     vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../gulpfile.js'), 'utf8'), {
       require: (name) => name === 'gulp' ? gulp
-        : name === 'cypress' ? { run: async () => result } : require(name),
+        : name === 'cypress' ? { run: async () => result }
+        : name === 'browser-sync' ? { create: () => ({}) } : {},
       process, console
     });
     return tasks['e2e-tests'][1];

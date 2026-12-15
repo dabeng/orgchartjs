@@ -149,6 +149,98 @@ describe('orgchart -- integration tests', function () {
     $container.innerHTML = '';
   });
 
+  it('round-trips an unordered graph with multiple roots, custom IDs and shared descendants', function () {
+    const data = {
+      nodes: [4, 3, 2, 1, 0].map(key => ({ key, name: String(key) })),
+      edges: [{ from: 0, to: 2 }, { from: 2, to: 3 }, { from: 1, to: 3 }, { from: 0, to: 3 },
+        { from: 3, to: 4 }, { from: 1, to: 4 }]
+    };
+    oc.init({ nodeId: 'key', data });
+    const card = key => document.getElementById(String(key));
+    oc.chart.querySelectorAll('.node').should.have.length(5);
+    oc.getParents(card(3)).map(node => node.id).should.have.members(['2', '1', '0']);
+    should.equal(oc.getParent(card(3)), null);
+    oc.hideChildren(card(0));
+    oc.getNodeState(card(2)).visible.should.equal(false);
+    oc.getNodeState(card(3)).visible.should.equal(true);
+    oc.hideChildren(card(1));
+    oc.getNodeState(card(4)).visible.should.equal(false);
+    oc.showChildren(card(0));
+    oc.getNodeState(card(4)).visible.should.equal(true);
+    oc.getGraph().should.deep.equal(data);
+    const copy = oc.getGraph();
+    copy.edges.pop();
+    copy.nodes[0].name = 'Reloaded';
+    oc.getGraph().should.deep.equal(data);
+    oc.init({ data: copy });
+    oc.getParents(card(4)).map(node => node.id).should.deep.equal(['3']);
+    oc.getGraph().should.deep.equal(copy);
+    oc.updateNode(4, { name: 'Updated' });
+    copy.nodes[0].name.should.equal('Reloaded');
+    oc.getGraph().nodes[0].name.should.equal('Updated');
+    oc.getFlatDatasource().should.include('getGraph()');
+    (() => oc.removeNodes(card(2))).should.throw(/tree operation/);
+    oc.init({ data: ds, nodeId: 'id' });
+    oc.getHierarchy().should.deep.equal(hierarchy);
+  });
+
+  it('queries typed edges in input order without losing hidden or unstyled relationships on reload', function () {
+    const data = { nodes: [0, 1, 2, 3].map(key => ({ key })), edges: [
+      { from: 1, to: 0, kind: 'project' }, { from: 2, to: 0, kind: 'mentor' }, { from: 1, to: 3 }
+    ] };
+    oc.init({ nodeId: 'key', data, edgeTypes: { project: { label: 'Delivery', lineStyle: 'dashed' } } });
+    oc.hideChildren(document.getElementById('1'));
+    oc.hideChildren(document.getElementById('2'));
+    oc.getEdges({ to: '0' }).should.deep.equal(data.edges.slice(0, 2));
+    const selected = oc.getEdges({ from: '1', to: 0, kind: 'project' });
+    selected.should.deep.equal([data.edges[0]]);
+    selected[0].kind = 'other';
+    oc.getEdges({ from: 2, kind: 'project' }).should.deep.equal([]);
+    oc.init({ data: oc.getGraph() });
+    oc.getEdges().should.deep.equal(data.edges);
+    oc.chart.querySelector('[data-kind="project"]').getAttribute('stroke-dasharray').should.equal('6 4');
+    oc.chart.querySelector('[data-kind="mentor"]').hasAttribute('stroke-dasharray').should.equal(false);
+    oc.chart.querySelector('.graph-legend').textContent.should.include('Delivery').and.include('mentor');
+    const old = oc.chart;
+    (() => oc.init({ data: { ...data, edges: [...data.edges, { from: 1, to: 0, kind: 'other' }] } })).should.throw(/Duplicate/);
+    (() => oc.setOptions('edgeTypes', { project: { lineStyle: 'curve' } })).should.throw(/edgeTypes/);
+    oc.chart.should.equal(old);
+  });
+
+  it('disambiguates legacy node fields without switching ordinary trees to SVG', function () {
+    const data = { name: 'Legacy root', nodes: [], edges: [] };
+    oc.init({ dataFormat: 'tree', data });
+    oc.chart.querySelector('.title').textContent.should.equal('Legacy root');
+    should.equal(oc.chart.querySelector('.graph-lines'), null);
+    (() => oc.getEdges()).should.throw(/graph datasource/);
+    const tree = oc.chart;
+    (() => oc.init({ dataFormat: 'graph', data: ds })).should.throw(/arrays/);
+    oc.chart.should.equal(tree);
+    oc.init({ dataFormat: 'auto', data: { nodes: [{ id: 0 }], edges: [] } });
+    oc.getGraph().nodes.should.have.length(1);
+    should.equal(oc.chart.querySelector('.graph-legend'), null);
+  });
+
+  it('rejects invalid graph input without replacing a working chart', function () {
+    const original = oc.chart;
+    for (const [data, error] of [
+      [{ nodes: null, edges: [] }, /arrays/],
+      [{ nodes: [{ id: '' }], edges: [] }, /ID/],
+      [{ nodes: [{ id: 1 }, { id: '1' }], edges: [] }, /Duplicate/],
+      [{ nodes: [{ id: 1, children: [] }], edges: [] }, /children/],
+      [{ nodes: [{ id: 1 }], edges: [{ from: 1, to: 0 }] }, /endpoint/],
+      [{ nodes: [{ id: 1 }], edges: [{ from: NaN, to: 1 }] }, /IDs/],
+      [{ nodes: [{ id: 1 }, { id: 2 }], edges: [{ from: 1, to: 2, kind: 7 }] }, /kind/],
+      [{ nodes: [{ id: 1 }], edges: [{ from: 1, to: 1 }] }, /cycle/],
+      [{ nodes: [{ id: 1 }, { id: 2 }], edges: [{ from: 1, to: 2 }, { from: 2, to: 1 }] }, /cycle/],
+      [{ nodes: [{ id: 1 }, { id: 2 }], edges: [{ from: 1, to: 2 }, { from: '1', to: '2' }] }, /Duplicate/]
+    ]) {
+      (() => oc.init({ data })).should.throw(error);
+      oc.chart.should.equal(original);
+      oc.getHierarchy().should.deep.equal(hierarchy);
+    }
+  });
+
   it('addParent()', function () {
     const expectedHierarchy = {
       id: 'n0',
@@ -355,6 +447,116 @@ describe('orgchart -- integration tests', function () {
     });
   });
 
+  describe('positioned sibling insertion', function () {
+    for (const layout of [{}, { compact: true }, { verticalLevel: 2 }]) {
+      it('keeps the anchor, batch order and subtree in ' + JSON.stringify(layout), function () {
+        oc.init(layout);
+        const anchor = document.getElementById('n3');
+        const child = document.getElementById('n5');
+        oc.addSiblings(anchor, [{ id: 'x' }, { id: 'y', children: [{ id: 'z' }] }], 'before');
+        oc.addSiblings(anchor, [{ id: 'a' }, { id: 'b' }], 'after');
+        oc.addSiblings(anchor, [{ id: 'c' }], 'after');
+        document.getElementById('n5').should.equal(child);
+        oc.getParent(document.getElementById('z')).id.should.equal('y');
+        const expected = ['n2', 'x', 'y', 'n3', 'c', 'a', 'b', 'n4'];
+        oc.getChildren(oc.getParent(anchor)).map(el => el.id).should.deep.equal(expected);
+        oc.getFlatDatasource().filter(r => r.parent_id === 'n1').map(r => r.id).should.deep.equal(expected);
+        oc.init();
+        oc.getHierarchy(true).children.map(r => r.id).should.deep.equal(expected);
+      });
+    }
+
+    it('inserts beside a whole family without separating spouses', function () {
+      oc.init({ data: [[{ id: 'a' }, { id: 'b' }], [{ id: 'c' }]] });
+      oc.addSiblings(document.getElementById('a'), [[{ id: 'x' }, { id: 'y' }]], 'after');
+      queryAll('.node', oc.chart).map(n => n.id).should.deep.equal(['a', 'b', 'x', 'y', 'c']);
+      oc.getHierarchy(true).map(group => group.map(r => r.id)).should.deep.equal([['a', 'b'], ['x', 'y'], ['c']]);
+    });
+  });
+
+  describe('updateNode()', function () {
+    it('edits mapped fields and exported metadata in place, even on a collapsed branch', function () {
+      const rows = [
+        { key: 0, parent_id: null, display: 'Lead', job: 'Engineer' },
+        { key: 'a/b', parent_id: 0, display: 'Team' }
+      ];
+      oc.init({ data: rows, nodeId: 'key', nodeTitle: 'display', nodeContent: 'job', visibleLevel: 1 });
+      const root = document.getElementById('0');
+      const child = document.getElementById('a/b');
+      const symbol = root.querySelector('.parentNodeSymbol');
+      const badge = root.querySelector('.title').appendChild(document.createElement('span'));
+      root.querySelector('.content').textContent = 'Unsaved DOM edit';
+      oc.getHierarchy(true).job.should.equal('Engineer');
+      root.focus();
+      const control = root.querySelector('.bottomEdge');
+      control.focus();
+      const updates = { display: '<b>Taylor</b>', job: '', note: 'On call' };
+      oc.updateNode(0, updates).should.equal(root);
+
+      root.querySelector('.title').textContent.should.equal(updates.display);
+      should.not.exist(root.querySelector('b'));
+      root.querySelector('.content').textContent.should.equal('');
+      root.querySelector('.parentNodeSymbol').should.equal(symbol);
+      root.querySelector('.title span').should.equal(badge);
+      document.activeElement.should.equal(control);
+      document.getElementById('a/b').should.equal(child);
+      should.exist(child.closest('.hidden'));
+      oc.updateNode('a/b', { display: 'Platform' }).should.equal(child);
+      oc.getHierarchy(true).should.include(updates);
+      oc.getFlatDatasource().find(row => row.key === 0).should.include(updates);
+      oc.getFlatDatasource().find(row => row.key === 'a/b').should.include({ display: 'Platform', parent_id: 0 });
+      rows[0].display.should.equal('Lead');
+      rows[1].display.should.equal('Team');
+      oc.init();
+      oc.getHierarchy(true).should.include(updates);
+    });
+
+    it('rerenders only the edited template, preserving compact descendants, custom DOM and listeners', function () {
+      const template = sinon.spy(data => `<div class="label">${data.name}</div><small>${data.note || ''}</small>`);
+      oc.init({ compact: true, nodeTemplate: template, createNode(node) {
+        node.appendChild(document.createElement('button'));
+      } });
+      const root = query('#n1', oc.chart);
+      const child = query('#n3', oc.chart);
+      const sibling = query('#n2', oc.chart);
+      oc.backToLooseHandler({ compactNode: root });
+      const customButton = root.querySelector(':scope > button');
+      const changed = sinon.spy();
+      root.addEventListener('update.orgchart', changed);
+      template.resetHistory();
+      oc.updateNode('n1', { name: 'Taylor', note: 'New position' });
+      template.should.have.been.calledOnce;
+      root.querySelector(':scope > .label').textContent.should.equal('Taylor');
+      root.querySelector(':scope > small').textContent.should.equal('New position');
+      root.querySelector(':scope > button').should.equal(customButton);
+      root.classList.contains('looseMode').should.equal(true);
+      query('#n3', root).should.equal(child);
+      query('#n2', root).should.equal(sibling);
+      changed.should.have.been.calledOnce;
+      changed.firstCall.args[0].detail.data.should.equal(getState(root, 'sourceData'));
+      oc.getHierarchy(true).note.should.equal('New position');
+    });
+
+    it('scopes IDs to this chart and rejects a mixed structural patch without applying any fields', function () {
+      const otherContainer = document.createElement('div');
+      document.body.appendChild(otherContainer);
+      const chart = new OrgChart(otherContainer, { nodeId: 'key', data: [[{ key: 'n1', name: 'One' }, { key: 'two', name: 'Two' }]] });
+      const member = query('#n1', chart.chart);
+      chart.updateNode('n1', { name: 'Edited' }).should.equal(member);
+      chart.getHierarchy(true)[0][0].name.should.equal('Edited');
+      chart.getFlatDatasource()[0].should.include({ key: 'n1', name: 'Edited', family_id: 'family-1' });
+      oc.getHierarchy(true).name.should.equal('Lao Lao');
+      for (const key of ['key', 'id', 'children', 'parent_id', 'compact', '__proto__']) {
+        (() => chart.updateNode('n1', { name: 'Ignored', [key]: 'no' })).should.throw(TypeError);
+      }
+      chart.getHierarchy(true)[0][0].name.should.equal('Edited');
+      should.equal(chart.updateNode('missing', { name: 'Ignored' }), null);
+      (() => chart.updateNode('n1', null)).should.throw(TypeError);
+      chart.destroy();
+      should.equal(chart.updateNode('n1', { name: 'Ignored' }), null);
+    });
+  });
+
   describe('interaction flows', function () {
     it('routes content hover to its node without clearing controls on internal movement', function () {
       const node = query('#n3', oc.chart);
@@ -396,21 +598,21 @@ describe('orgchart -- integration tests', function () {
       });
     });
 
-    it('does not let focus or keyboard input keep controls after mouseleave', function () {
+    it('switches from pointer to keyboard without losing the focused control on mouseleave', function () {
       dispatchNativeEvent($sumiao, 'mouseenter', { bubbles: false });
       const control = query('.bottomEdge', $sumiao);
       control.focus();
       dispatchNativeEvent(control, 'click', { detail: 1 });
       control.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
       dispatchNativeEvent($sumiao, 'mouseleave', { bubbles: false });
-      queryAll('.edge', $sumiao).should.have.lengthOf(0);
+      document.activeElement.should.equal(control);
 
       $sumiao.focus();
       $sumiao.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
       dispatchNativeEvent($sumiao, 'click');
       oc.refreshNodeControls($sumiao);
       dispatchNativeEvent($sumiao, 'mouseleave', { bubbles: false });
-      queryAll('.edge', $sumiao).should.have.lengthOf(0);
+      queryAll('.edge', $sumiao).should.have.lengthOf(4);
       $sumiao.classList.contains('focused').should.equal(true);
       $sumiao.blur();
       queryAll('.edge', $sumiao).should.have.lengthOf(0);

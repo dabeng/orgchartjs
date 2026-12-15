@@ -28,4 +28,7 @@ jobs:
       - run: npx cypress install
       - run: npx cypress verify
       - run: npm run build
+      - run: npm run build:demo
+      - run: npm test
+      - run: npm pack --dry-run
       - run: npm publish --access public --provenance

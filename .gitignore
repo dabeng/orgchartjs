@@ -24,3 +24,8 @@ node_modules/
 # e2e testing files
 test/cypress/screenshots
 test/cypress/videos
+
+/demo/docs/index.html
+/demo/docs/zh-cn/
+/demo/docs/zh-tw/
+/demo/docs/cover.jpg
